@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ion Formation Simulation - HKDSE Chemistry</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .shell {
+            fill: none;
+            stroke: #cbd5e1;
+            stroke-width: 2;
+        }
+        .electron {
+            fill: #ef4444;
+            transition: all 1s ease-in-out;
+        }
+        .nucleus-bg {
+            fill: rgba(59, 130, 246, 0.1);
+            stroke: #3b82f6;
+            stroke-width: 2;
+        }
+        .fade-out {
+            opacity: 0;
+            transform: scale(0) translate(50px, -50px);
+        }
+        .fade-in {
+            opacity: 1 !important;
+        }
+        .hidden-electron {
+            opacity: 0;
+        }
+        .chat-bubble {
+            position: absolute;
+            top: 2%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            border: 2px solid #3b82f6;
+            border-radius: 12px;
+            padding: 10px 15px;
+            font-weight: bold;
+            color: #1e40af;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            text-align: center;
+            width: 90%;
+            z-index: 10;
+        }
+        .chat-bubble.hint {
+            border-color: #ef4444;
+            color: #b91c1c;
+        }
+        .chat-bubble.hint::after {
+            border-color: #ef4444 transparent transparent transparent;
+        }
+        .chat-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 10px 10px 0;
+            border-style: solid;
+            border-color: #3b82f6 transparent transparent transparent;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-800">
+
+    <div class="max-w-5xl mx-auto p-6">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-blue-700 mb-2">Formation of Ions</h1>
+            <p class="text-slate-600">HKDSE Chemistry Interactive Simulation</p>
+        </header>
+
+        <div class="bg-white rounded-xl shadow-lg p-6 flex flex-col md:flex-row gap-8">
+            <!-- Visual Area -->
+            <div class="flex-1 flex flex-col justify-center items-center bg-slate-100 rounded-lg p-4 min-h-[400px] relative" id="visual-container">
+                
+                <!-- Legend -->
+                <div class="absolute top-4 left-4 bg-white p-2 rounded shadow text-sm border border-slate-200 z-10">
+                    <div class="flex items-center gap-2 mb-1">
+                        <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                        <span>Electron (-)</span>
+                    </div>
+                </div>
+
+                <!-- Chat Bubble -->
+                <div id="atom-chat" class="chat-bubble">
+                    Message goes here!
+                </div>
+
+                <div id="svg-container" class="mt-8">
+                    <svg id="atom-svg" width="300" height="300" viewBox="0 0 300 300">
+                        <!-- Atom will be drawn here -->
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Interaction Area -->
+            <div class="flex-1 flex flex-col justify-center">
+                <div id="stage-indicator" class="text-sm font-bold text-blue-500 mb-2 uppercase tracking-wide">Stage 1: Sodium Atom</div>
+                <div id="chat-box" class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded mb-6 text-lg">
+                    Loading simulation...
+                </div>
+                
+                <div id="controls" class="flex flex-col gap-3">
+                    <!-- Buttons or inputs will be injected here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Log Area (Hidden until the end) -->
+        <div id="log-area" class="mt-8 hidden bg-white p-6 rounded-xl shadow-lg">
+            <h2 class="text-2xl font-bold mb-4 text-slate-800">Review Your Answers</h2>
+            <ul id="answer-list" class="list-disc pl-5 space-y-2 mb-6 text-slate-700"></ul>
+            <button onclick="saveLog()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded w-full md:w-auto">
+                Save / Download Record
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Simulation State
+        let currentStep = 0;
+        const studentLog = [];
+
+        // Atom Data
+        const atoms = {
+            Na: { name: "Sodium (Na)", protons: 11, config: [2, 8, 1] },
+            Mg: { name: "Magnesium (Mg)", protons: 12, config: [2, 8, 2] },
+            Ca: { name: "Calcium (Ca)", protons: 20, config: [2, 8, 8, 2] },
+            O: { name: "Oxygen (O)", protons: 8, config: [2, 6] },
+            Cl: { name: "Chlorine (Cl)", protons: 17, config: [2, 8, 7] }
+        };
+
+        // Steps Configuration
+        const steps = [
+            // Stage 1: Sodium
+            {
+                stage: "Stage 1: Cations (Sodium)",
+                atom: "Na",
+                text: "This is a Sodium (Na) atom. It has 11 protons in the center. Its electronic configuration is 2,8,1.<br><br>According to the octet rule, does it tend to lose its outermost electron or gain 7 electrons to achieve a stable noble gas configuration?",
+                type: "choice",
+                options: ["Lose 1 electron", "Gain 7 electrons"],
+                correct: 0,
+                hint: "Hint: It is much easier (requires less energy) to lose 1 electron than to gain 7!",
+                action: () => {
+                    animateLoseElectron(1);
+                    showChatBubble("Oh good! I lose the 'negativity' and become stable!");
+                }
+            },
+            {
+                stage: "Stage 1: Cations (Sodium)",
+                atom: "Na",
+                text: "Correct! Sodium loses 1 electron. Let's calculate its new charge.<br><br>Fill in the blanks below:",
+                type: "scaffold",
+                answers: { protons: "11", electrons: "10", charge: "+1" },
+                hint: "Hint: Protons stay the same (11). Electrons decreased by 1 (11 - 1 = 10). Net charge = Protons - Electrons."
+            },
+            // Stage 1: Magnesium (NEW)
+            {
+                stage: "Stage 1: Cations (Magnesium)",
+                atom: "Mg",
+                text: "This is a Magnesium (Mg) atom. It has 12 protons. Its electronic configuration is 2,8,2.<br><br>Does it tend to lose or gain electrons to become stable?",
+                type: "choice",
+                options: ["Lose 2 electrons", "Gain 6 electrons"],
+                correct: 0,
+                hint: "Hint: Metals in Group II tend to lose their outermost electrons to empty the shell.",
+                action: () => {
+                    animateLoseElectron(2);
+                    showChatBubble("Yay! I lost 2 'negativities'! I have more protons than electrons now!");
+                }
+            },
+            {
+                stage: "Stage 1: Cations (Magnesium)",
+                atom: "Mg",
+                text: "Correct! Magnesium loses 2 electrons. Let's calculate its new charge.",
+                type: "scaffold",
+                answers: { protons: "12", electrons: "10", charge: "+2" },
+                hint: "Hint: Protons are still 12. It lost 2 electrons, so 12 - 2 = 10. Net charge is +2."
+            },
+            // Stage 1: Calcium
+            {
+                stage: "Stage 1: Cations (Calcium)",
+                atom: "Ca",
+                text: "Now let's look at Calcium (Ca). It has 20 protons. Its electronic configuration is 2,8,8,2.<br><br>Does it tend to lose or gain electrons to become stable?",
+                type: "choice",
+                options: ["Lose 2 electrons", "Gain 6 electrons"],
+                correct: 0,
+                hint: "Hint: Just like Magnesium, Calcium is in Group II and loses its outermost electrons.",
+                action: () => {
+                    animateLoseElectron(2);
+                    showChatBubble("I lost 2 electrons too! I am now a stable cation!");
+                }
+            },
+            {
+                stage: "Stage 1: Cations (Calcium)",
+                atom: "Ca",
+                text: "Correct! Calcium loses 2 electrons. Let's calculate its new charge.",
+                type: "scaffold",
+                answers: { protons: "20", electrons: "18", charge: "+2" },
+                hint: "Hint: Protons are still 20. It lost 2 electrons, so 20 - 2 = 18. Net charge is +2."
+            },
+            // Stage 2: Oxygen (NEW)
+            {
+                stage: "Stage 2: Anions (Oxygen)",
+                atom: "O",
+                text: "This is an Oxygen (O) atom. It has 8 protons. Its electronic configuration is 2,6.<br><br>It has 'space' in its outermost shell. Does it tend to lose 6 electrons or gain 2 electrons to become stable?",
+                type: "choice",
+                options: ["Lose 6 electrons", "Gain 2 electrons"],
+                correct: 1,
+                hint: "Hint: Non-metals in Group VI need 2 more electrons to complete their octet (8).",
+                action: () => {
+                    animateGainElectron();
+                    showChatBubble("Yesss! I gained 2 'negativities' to complete my shell!");
+                }
+            },
+            {
+                stage: "Stage 2: Anions (Oxygen)",
+                atom: "O",
+                text: "Correct! Oxygen gains 2 electrons to complete its outermost shell. Let's calculate its new charge.",
+                type: "scaffold",
+                answers: { protons: "8", electrons: "10", charge: "-2" },
+                hint: "Hint: Protons are 8. It gained 2 electrons, so 8 + 2 = 10. More negatives mean a -2 charge."
+            },
+            // Stage 2: Chlorine
+            {
+                stage: "Stage 2: Anions (Chlorine)",
+                atom: "Cl",
+                text: "This is a Chlorine (Cl) atom. It has 17 protons. Its electronic configuration is 2,8,7.<br><br>Does it tend to lose 7 electrons or gain 1 electron to become stable?",
+                type: "choice",
+                options: ["Lose 7 electrons", "Gain 1 electron"],
+                correct: 1,
+                hint: "Hint: Non-metals in Group VII only need 1 more electron to complete their octet (8).",
+                action: () => {
+                    animateGainElectron();
+                    showChatBubble("Perfect! I gained 1 electron to complete my shell!");
+                }
+            },
+            {
+                stage: "Stage 2: Anions (Chlorine)",
+                atom: "Cl",
+                text: "Correct! Chlorine gains 1 electron. Let's calculate its new charge.",
+                type: "scaffold",
+                answers: { protons: "17", electrons: "18", charge: "-1" },
+                hint: "Hint: Protons are 17. It gained 1 electron, so 17 + 1 = 18. More negatives mean a -1 charge."
+            },
+            {
+                stage: "Completion",
+                atom: null,
+                text: "Congratulations! You have completed the simulation on Ion Formation.<br><br>You can now review your answers and save them for your teacher.",
+                type: "end"
+            }
+        ];
+
+        // Drawing the Atom
+        function drawAtom(atomKey) {
+            const svg = document.getElementById('atom-svg');
+            if (!atomKey) {
+                svg.innerHTML = '';
+                return;
+            }
+
+            const atom = atoms[atomKey];
+            
+            // Draw Nucleus Background and Text
+            let html = `<circle cx="150" cy="150" r="24" class="nucleus-bg" />`;
+            html += `<text x="150" y="155" text-anchor="middle" class="font-bold text-blue-700 text-lg">${atom.protons}p⁺</text>`;
+            
+            const maxRadius = 120;
+            const shellSpacing = maxRadius / atom.config.length;
+
+            atom.config.forEach((electrons, shellIndex) => {
+                const radius = 34 + (shellIndex * shellSpacing);
+                html += `<circle cx="150" cy="150" r="${radius}" class="shell" />`;
+                
+                for (let i = 0; i < electrons; i++) {
+                    // Calculate angle for paired electrons
+                    let angle = 0;
+                    if (shellIndex === 0) {
+                        // First shell: opposite sides
+                        angle = i * Math.PI; 
+                    } else {
+                        // Other shells: grouped in up to 4 pairs (0, 90, 180, 270 degrees)
+                        const pairIndex = Math.floor(i / 2);
+                        const isSecond = i % 2 !== 0;
+                        const baseAngle = pairIndex * (Math.PI / 2);
+                        // Offset slightly to show them as a pair
+                        const offset = isSecond ? 0.15 : -0.15;
+                        angle = baseAngle + offset;
+                    }
+
+                    const cx = 150 + radius * Math.cos(angle);
+                    const cy = 150 + radius * Math.sin(angle);
+                    const isOutermost = (shellIndex === atom.config.length - 1);
+                    const eClass = isOutermost ? `electron outermost-e` : `electron`;
+                    html += `<circle cx="${cx}" cy="${cy}" r="4.5" class="${eClass}" />`;
+                }
+            });
+
+            // Incoming electrons for Anions
+            if (atomKey === 'Cl' || atomKey === 'O') {
+                const radius = 34 + ((atom.config.length - 1) * shellSpacing);
+                const baseAngle = 3 * (Math.PI / 2); // 270 degrees (bottom position)
+                
+                if (atomKey === 'O') {
+                    // Oxygen needs 2 electrons to complete the 4th pair
+                    const a1 = baseAngle - 0.15;
+                    const a2 = baseAngle + 0.15;
+                    const cx1 = 150 + radius * Math.cos(a1);
+                    const cy1 = 150 + radius * Math.sin(a1);
+                    const cx2 = 150 + radius * Math.cos(a2);
+                    const cy2 = 150 + radius * Math.sin(a2);
+                    html += `<circle cx="${cx1}" cy="${cy1}" r="4.5" class="electron hidden-electron incoming-electron" style="transform: translate(100px, -100px);" />`;
+                    html += `<circle cx="${cx2}" cy="${cy2}" r="4.5" class="electron hidden-electron incoming-electron" style="transform: translate(100px, -100px);" />`;
+                } else if (atomKey === 'Cl') {
+                    // Chlorine needs 1 electron to complete the 4th pair
+                    const angle = baseAngle + 0.15;
+                    const cx = 150 + radius * Math.cos(angle);
+                    const cy = 150 + radius * Math.sin(angle);
+                    html += `<circle cx="${cx}" cy="${cy}" r="4.5" class="electron hidden-electron incoming-electron" style="transform: translate(100px, -100px);" />`;
+                }
+            }
+
+            svg.innerHTML = html;
+        }
+
+        function animateLoseElectron(count) {
+            const electrons = document.querySelectorAll('.outermost-e');
+            for(let i=0; i<count; i++) {
+                if(electrons[i]) electrons[i].classList.add('fade-out');
+            }
+        }
+
+        function animateGainElectron() {
+            const electrons = document.querySelectorAll('.incoming-electron');
+            electrons.forEach(electron => {
+                electron.style.transform = 'translate(0, 0)';
+                electron.classList.remove('hidden-electron');
+                electron.classList.add('fade-in');
+            });
+        }
+
+        function showChatBubble(text, isHint = false) {
+            const bubble = document.getElementById('atom-chat');
+            bubble.innerHTML = text;
+            if (isHint) {
+                bubble.classList.add('hint');
+            } else {
+                bubble.classList.remove('hint');
+            }
+            bubble.style.opacity = '1';
+        }
+
+        function hideChatBubble() {
+            document.getElementById('atom-chat').style.opacity = '0';
+            document.getElementById('atom-chat').classList.remove('hint');
+        }
+
+        // UI Rendering
+        function renderStep() {
+            const step = steps[currentStep];
+            document.getElementById('stage-indicator').innerText = step.stage;
+            document.getElementById('chat-box').innerHTML = step.text;
+            
+            // Hide chat bubble when moving to a new atom or end stage
+            if (step.type === 'choice' || step.type === 'end') {
+                hideChatBubble();
+            }
+
+            if (step.atom && (currentStep === 0 || steps[currentStep-1].atom !== step.atom)) {
+                drawAtom(step.atom);
+            } else if (!step.atom) {
+                drawAtom(null);
+            }
+
+            const controls = document.getElementById('controls');
+            controls.innerHTML = '';
+
+            if (step.type === 'choice') {
+                step.options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = "bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition";
+                    btn.innerText = opt;
+                    btn.onclick = () => {
+                        if (idx === step.correct) {
+                            handleAnswer(step.text, opt, true, step.action);
+                        } else {
+                            showChatBubble(step.hint, true);
+                        }
+                    };
+                    controls.appendChild(btn);
+                });
+            } else if (step.type === 'scaffold') {
+                const createRow = (labelText, id, placeholder) => {
+                    const div = document.createElement('div');
+                    div.className = "flex justify-between items-center bg-white p-2 rounded border border-slate-200";
+                    div.innerHTML = `<label class="font-semibold text-slate-700">${labelText}</label>
+                                     <input type="text" id="${id}" placeholder="${placeholder}" class="border-2 border-slate-300 p-1 rounded w-24 text-center focus:border-blue-500 focus:outline-none">`;
+                    return div;
+                };
+
+                controls.appendChild(createRow("a) Number of Protons (+):", "scaffold-p", "e.g., 11"));
+                controls.appendChild(createRow("b) Number of Electrons (-):", "scaffold-e", "e.g., 10"));
+                controls.appendChild(createRow("c) Total Net Charge:", "scaffold-c", "e.g., +1"));
+
+                const btn = document.createElement('button');
+                btn.className = "bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition mt-2";
+                btn.innerText = "Submit Answers";
+                btn.onclick = () => {
+                    const p = document.getElementById('scaffold-p').value.trim();
+                    const e = document.getElementById('scaffold-e').value.trim();
+                    const c = document.getElementById('scaffold-c').value.trim();
+                    
+                    const isCorrect = (p === step.answers.protons && e === step.answers.electrons && c === step.answers.charge);
+                    
+                    if (!isCorrect) {
+                        showChatBubble(step.hint, true);
+                        return;
+                    }
+                    
+                    const answerString = `Protons: ${p}, Electrons: ${e}, Charge: ${c}`;
+                    handleAnswer(step.text, answerString, true);
+                };
+                controls.appendChild(btn);
+
+            } else if (step.type === 'end') {
+                document.getElementById('log-area').classList.remove('hidden');
+                renderLog();
+            }
+        }
+
+        function handleAnswer(question, answer, isCorrect, action = null) {
+            // Log the correct answer
+            studentLog.push({
+                question: question.replace(/<br>/g, ' '),
+                answer: answer
+            });
+
+            if (action) action();
+
+            // Short delay before moving to next step so the animation can play
+            setTimeout(() => {
+                currentStep++;
+                renderStep();
+            }, action ? 1500 : 500); 
+        }
+
+        function renderLog() {
+            const list = document.getElementById('answer-list');
+            list.innerHTML = '';
+            studentLog.forEach((log, index) => {
+                const li = document.createElement('li');
+                li.innerHTML = `<strong>Q${index + 1}:</strong> ${log.question} <br> <span class="text-blue-600 font-semibold">Your Answer: ${log.answer}</span>`;
+                list.appendChild(li);
+            });
+        }
+
+        function saveLog() {
+            let textToSave = "HKDSE Chemistry - Ion Formation Simulation Record\n\n";
+            studentLog.forEach((log, index) => {
+                textToSave += `Q${index + 1}: ${log.question}\nAnswer: ${log.answer}\n\n`;
+            });
+
+            const blob = new Blob([textToSave], { type: "text/plain" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "Ion_Formation_Record.txt";
+            a.click();
+        }
+
+        // Initialize
+        renderStep();
+    </script>
+</body>
+</html>
